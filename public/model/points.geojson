@@ -1,0 +1,225 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61277180200011, 30.45743868900007]
+      },
+      "properties": {
+        "id": 1,
+        "name": "Point 1"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61249358500004, 30.457432294000057]
+      },
+      "properties": {
+        "id": 2,
+        "name": "Point 2"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61736059200007, 30.458163951000074]
+      },
+      "properties": {
+        "id": 3,
+        "name": "Point 3"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61748337200004, 30.45777276800004]
+      },
+      "properties": {
+        "id": 4,
+        "name": "Point 4"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61515176800003, 30.458625530000063]
+      },
+      "properties": {
+        "id": 5,
+        "name": "Point 5"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61542556600011, 30.458906735000028]
+      },
+      "properties": {
+        "id": 6,
+        "name": "Point 6"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61156916700008, 30.459189065000032]
+      },
+      "properties": {
+        "id": 7,
+        "name": "Point 7"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61157040900002, 30.45921226300004]
+      },
+      "properties": {
+        "id": 8,
+        "name": "Point 8"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61156322300008, 30.459225176000075]
+      },
+      "properties": {
+        "id": 9,
+        "name": "Point 9"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61155530200006, 30.45924242700005]
+      },
+      "properties": {
+        "id": 10,
+        "name": "Point 10"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61234540900011, 30.45923868500006]
+      },
+      "properties": {
+        "id": 11,
+        "name": "Point 11"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61152943500008, 30.459271337000075]
+      },
+      "properties": {
+        "id": 12,
+        "name": "Point 12"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61235221800007, 30.459304608000025]
+      },
+      "properties": {
+        "id": 13,
+        "name": "Point 13"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61150478700006, 30.45934194800003]
+      },
+      "properties": {
+        "id": 14,
+        "name": "Point 14"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61151930200003, 30.459404052000025]
+      },
+      "properties": {
+        "id": 15,
+        "name": "Point 15"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.6115323890001, 30.459443884000052]
+      },
+      "properties": {
+        "id": 16,
+        "name": "Point 16"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.6115538040001, 30.459487428000045]
+      },
+      "properties": {
+        "id": 17,
+        "name": "Point 17"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61158640300005, 30.459543076000045]
+      },
+      "properties": {
+        "id": 18,
+        "name": "Point 18"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61387504400011, 30.459597995000024]
+      },
+      "properties": {
+        "id": 19,
+        "name": "Point 19"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.61318258400001, 30.459602004000033]
+      },
+      "properties": {
+        "id": 20,
+        "name": "Point 20"
+      }
+    }
+  ]
+}

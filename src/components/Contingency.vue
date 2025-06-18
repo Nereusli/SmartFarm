@@ -345,7 +345,7 @@ const addEventPoint = (position) => {
     position: adjustedPosition,
     model: {
       uri: "/model/台灯.glb",
-      minimumPixelSize: 32,
+      minimumPixelSize: 100,
       maximumScale: 20,
       scale: isBaseStation ? 1.5 : 1.0,
       heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
