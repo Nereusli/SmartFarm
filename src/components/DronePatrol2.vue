@@ -185,7 +185,7 @@
                     type="range"
                     v-model.number="cameraDistance"
                     :min="-100"
-                    :max="100"
+                    :max="-10"
                     step="5"
                   />
                   <span class="value-label">{{ Math.abs(cameraDistance) }}米</span>
@@ -2173,7 +2173,7 @@ const updateCamera = () => {
         destination: cameraPosition,
         orientation: {
           heading: currentHeading.value,
-          pitch: Cesium.Math.toRadians(-50),
+          pitch: Cesium.Math.toRadians(-15),
           roll: 0
         },
         target: currentPosition
@@ -2183,7 +2183,7 @@ const updateCamera = () => {
     case 'top':
       const topPosition = Cesium.Cartesian3.add(
         currentPosition,
-        new Cesium.Cartesian3(0, 0, flightHeight.value * 3),
+        new Cesium.Cartesian3(0, 0, flightHeight.value * 1.5),
         new Cesium.Cartesian3()
       );
       
