@@ -291,19 +291,37 @@ const startPointPicking = () => {
 };
 
 // 新增函数 - 创建光晕效果
-const createGlowCanvas = (color) => {
+const createGlowCanvas = (scale = 1) => {
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = 128; // 增加画布大小
+  canvas.height = 128;
   const context = canvas.getContext('2d');
 
-  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, `rgba(${color.r}, ${color.g}, ${color.b}, 1)`);
-  gradient.addColorStop(0.3, `rgba(${color.r}, ${color.g}, ${color.b}, 0.3)`);
-  gradient.addColorStop(1, `rgba(${color.r}, ${color.g}, ${color.b}, 0)`);
+  // 调整渐变范围
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height / 2;
+  const radius = centerX * scale;
+  
+  const gradient = context.createRadialGradient(
+    centerX, centerY, 0,
+    centerX, centerY, radius
+  );
+
+  // 增强颜色亮度和对比度
+  if (isBaseStation) {
+    gradient.addColorStop(0, `rgba(0, 180, 255, ${Math.min(1, scale * 1.5)})`);
+    gradient.addColorStop(0.2, `rgba(0, 150, 255, ${0.7 * scale})`);
+    gradient.addColorStop(0.4, `rgba(0, 120, 255, ${0.4 * scale})`);
+    gradient.addColorStop(1, 'rgba(0, 100, 255, 0)');
+  } else {
+    gradient.addColorStop(0, `rgba(255, 255, 0, ${Math.min(1, scale * 1.5)})`);
+    gradient.addColorStop(0.2, `rgba(255, 230, 0, ${0.7 * scale})`);
+    gradient.addColorStop(0.4, `rgba(255, 200, 0, ${0.4 * scale})`);
+    gradient.addColorStop(1, 'rgba(255, 150, 0, 0)');
+  }
 
   context.fillStyle = gradient;
-  context.fillRect(0, 0, 64, 64);
+  context.fillRect(0, 0, canvas.width, canvas.height);
 
   return canvas;
 };
@@ -317,8 +335,8 @@ const addEventPoint = (position) => {
   );
 
   const isBaseStation = eventPoints.value.length === 0;
-  const baseWidth = isBaseStation ? 60 : 40;
-  const baseHeight = isBaseStation ? 60 : 40;
+  const baseWidth = isBaseStation ? 120 : 80;
+  const baseHeight = isBaseStation ? 120 : 80;
   // const glowColor = isBaseStation 
   //   ? {r: 0, g: 150, b: 255}  // 基站蓝色
   //   : {r: 255, g: 255, b: 0}; // 事件点黄色
@@ -332,44 +350,49 @@ const addEventPoint = (position) => {
       scale: isBaseStation ? 1.5 : 1.0,
       heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
       color: new Cesium.CallbackProperty(() => {
-        const pulse = (Math.sin(Date.now() / 1000) + 1) / 2;
+        const pulse = (Math.sin(Date.now() / 300) + 1) / 2; // 加快模型颜色变化
         const baseColor = isBaseStation ? Cesium.Color.BLUE : Cesium.Color.YELLOW;
-        return baseColor.withAlpha(0.7 + 0.3 * pulse);
+        return baseColor.withAlpha(0.6 + 0.4 * pulse); // 增加透明度变化范围
       }, false)
     },
-    billboard: {
-      image: new Cesium.CallbackProperty(() => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 64;
-        canvas.height = 64;
-        const context = canvas.getContext('2d');
+      billboard: {
+        image: new Cesium.CallbackProperty(() => {
+      // 添加日志
+      console.log('更新光晕图像');
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const context = canvas.getContext('2d');
 
-        const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-        if (isBaseStation) {
-          gradient.addColorStop(0, 'rgba(0, 150, 255, 1)');
-          gradient.addColorStop(0.3, 'rgba(0, 150, 255, 0.3)');
-          gradient.addColorStop(1, 'rgba(0, 150, 255, 0)');
-        } else {
-          gradient.addColorStop(0, 'rgba(255, 255, 0, 1)');
-          gradient.addColorStop(0.3, 'rgba(255, 255, 0, 0.3)');
-          gradient.addColorStop(1, 'rgba(255, 255, 0, 0)');
-        }
+      const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+      if (isBaseStation) {
+        gradient.addColorStop(0, 'rgba(0, 150, 255, 1)');
+        gradient.addColorStop(0.3, 'rgba(0, 150, 255, 0.3)');
+        gradient.addColorStop(1, 'rgba(0, 150, 255, 0)');
+      } else {
+        gradient.addColorStop(0, 'rgba(255, 255, 0, 1)');
+        gradient.addColorStop(0.3, 'rgba(255, 255, 0, 0.3)');
+        gradient.addColorStop(1, 'rgba(255, 255, 0, 0)');
+      }
 
-        context.fillStyle = gradient;
-        context.fillRect(0, 0, 64, 64);
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 64, 64);
 
-        return canvas;
-      }, false),
+      return canvas;
+    }, false),
       width: new Cesium.CallbackProperty(() => {
+        console.log('更新光晕大小:', baseWidth * glowScale.value);
         return baseWidth * glowScale.value;
       }, false),
       height: new Cesium.CallbackProperty(() => {
         return baseHeight * glowScale.value;
       }, false),
-      scaleByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.5),
-      translucencyByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.3),
+      scaleByDistance: new Cesium.NearFarScalar(1000, 1.2, 5000, 0.8), // 调整远近比例
+      translucencyByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.5), // 调整透明度
       verticalOrigin: Cesium.VerticalOrigin.CENTER,
-      heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND
+      heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+       // 添加发光效果
+       pixelOffsetScaleByDistance: new Cesium.NearFarScalar(1000, 1.5, 5000, 1.0)
     },
     label: {
       text: isBaseStation ? '无人机基站' : `事件点 ${eventPoints.value.length + 1}`,
@@ -775,6 +798,7 @@ const clearRouteEntities = () => {
 
 // 添加在其他方法之后
 const startGlowAnimation = () => {
+  console.log('开始光晕动画'); // 添加这行日志
   if (glowAnimationInterval) {
     clearInterval(glowAnimationInterval);
   }
@@ -782,7 +806,7 @@ const startGlowAnimation = () => {
   glowAnimationInterval = setInterval(() => {
     const time = Date.now() / 500; // 控制闪烁速度
     glowScale.value = 2.8 + Math.sin(time) * 0.4; // 在0.4-1.2之间变化
-  }, 16);
+  }, 100);
 };
 
 // 修改现有的 clearAll 函数，添加动画清理
