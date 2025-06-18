@@ -124,6 +124,31 @@
                   <span class="value-label">{{ scanLength }}米</span>
                 </div>
               </div>
+  
+              <div class="parameter-item">
+                <label>扫视高度:</label>
+                <div class="slider-container">
+                  <input
+                    type="range"
+                    v-model.number="flightHeight"
+                    min="10"
+                    max="100"
+                    step="5"
+                  />
+                  <span class="value-label">{{ flightHeight }}米</span>
+                </div>
+              </div>
+            
+            </div>
+          </div>
+  
+           <!-- 巡航参数区域 -->
+          <div class="section-panel" v-if="hasPlannedRoute">
+            <div class="section-title">
+              <i class="section-icon">🛸</i>
+              巡航参数
+            </div>
+            <div class="parameter-list">
               <div class="parameter-item">
                 <label>巡航速度:</label>
                 <div class="slider-container">
@@ -137,19 +162,49 @@
                   <span class="value-label">{{ animationSpeed }}x</span>
                 </div>
               </div>
+              
+              <!-- 新增视角模式选择 -->
               <div class="parameter-item">
-                <label>巡航高度:</label>
-                <div class="slider-container">
-                  <input
-                    type="range"
-                    v-model.number="flightHeight"
-                    min="10"
-                    max="100"
-                    step="5"
-                  />
-                  <span class="value-label">{{ flightHeight }}米</span>
+                <label>视角模式:</label>
+                <div class="select-container">
+                  <select v-model="cameraMode" :disabled="!animationRunning">
+                    <option value="follow">跟随视角</option>
+                    <option value="top">俯视视角</option>
+                    <option value="fixed">固定视角</option>
+                  </select>
+                  <div class="select-icon">▼</div>
                 </div>
               </div>
+  
+              <!-- 跟随视角的参数设置 -->
+              <template v-if="cameraMode === 'follow'">
+                <div class="parameter-item">
+                  <label>相机距离:</label>
+                  <div class="slider-container">
+                    <input
+                      type="range"
+                      v-model.number="cameraDistance"
+                      :min="-100"
+                      :max="-10"
+                      step="5"
+                    />
+                    <span class="value-label">{{ Math.abs(cameraDistance) }}米</span>
+                  </div>
+                </div>
+                <div class="parameter-item">
+                  <label>相机高度:</label>
+                  <div class="slider-container">
+                    <input
+                      type="range"
+                      v-model.number="cameraHeight"
+                      min="5"
+                      max="50"
+                      step="5"
+                    />
+                    <span class="value-label">{{ cameraHeight }}米</span>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
   
@@ -274,10 +329,13 @@
   const animationSpeed = ref(5);
   const routeLength = ref(0);
   const flightHeight = ref(30);
-  // 添加新的状态控制
-  const currentHeading = ref(0);
-  const currentPitch = ref(0);
-  const cameraOffset = ref(new Cesium.Cartesian3(-30, 0, 20));
+  
+  // 相机控制相关状态
+  const cameraMode = ref('follow');  // 相机模式：'follow', 'top', 'fixed'
+  const cameraDistance = ref(-30);   // 相机跟随距离
+  const cameraHeight = ref(20);      // 相机高度
+  const currentHeading = ref(0);     // 当前朝向
+  const currentPitch = ref(0);       // 当前俯仰角
   
   // 修改原有的 scanRange 为 scanWidth 和 scanLength
   const scanWidth = ref(10); // 扫视区域宽度
@@ -1972,6 +2030,7 @@
           minimumPixelSize: 32,
           maximumScale: 20,
           heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+          scale: 1.0,
         },
         path: {
           resolution: 1,
@@ -1982,40 +2041,156 @@
           width: 2,
           show: true,
         },
-        orientation: new Cesium.VelocityOrientationProperty(
-          new Cesium.SampledPositionProperty(),
-        ),
+        // 使用回调属性来动态更新方向
+        orientation: new Cesium.CallbackProperty((time) => {
+          // 计算当前位置和下一个位置
+          const currentPos = droneEntity.value.position.getValue(time);
+          const nextTime = Cesium.JulianDate.addSeconds(time, 0.1, new Cesium.JulianDate());
+          const nextPos = droneEntity.value.position.getValue(nextTime);
+          
+          if (currentPos && nextPos) {
+            // 计算方向向量
+            const direction = Cesium.Cartesian3.subtract(
+              nextPos,
+              currentPos,
+              new Cesium.Cartesian3()
+            );
+            
+            // 计算朝向角度
+            const heading = Math.atan2(direction.y, direction.x);
+            // 计算俯仰角度
+            const pitch = Math.atan2(
+              direction.z,
+              Math.sqrt(direction.x * direction.x + direction.y * direction.y)
+            );
+            
+            currentHeading.value = heading;
+            currentPitch.value = pitch;
+  
+            return Cesium.Transforms.headingPitchRollQuaternion(
+              currentPos,
+              new Cesium.HeadingPitchRoll(heading, pitch, 0)
+            );
+          }
+          return undefined;
+        }, false)
       });
+  
+      // 添加模型加载成功的处理
+      droneEntity.value.model.readyPromise
+        .then(() => {
+          console.log('模型加载成功');
+        })
+        .catch((error) => {
+          console.error('模型加载失败:', error);
+        });
     }
   
     const positionProperty = new Cesium.SampledPositionProperty();
+    // 使用 Hermite 插值提高平滑度
+    positionProperty.setInterpolationOptions({
+      interpolationDegree: 3,
+      interpolationAlgorithm: Cesium.HermitePolynomialApproximation
+    });
+  
     const startTime = Cesium.JulianDate.now();
   
+    // 添加位置采样点
     routePositions.value.forEach((pos, index) => {
       const time = Cesium.JulianDate.addSeconds(
         startTime,
         index * (1 / animationSpeed.value),
-        new Cesium.JulianDate(),
+        new Cesium.JulianDate()
       );
       positionProperty.addSample(time, pos);
     });
   
     droneEntity.value.position = positionProperty;
   
+    // 设置时钟
     props.viewer.clock.startTime = startTime;
     props.viewer.clock.currentTime = startTime;
     props.viewer.clock.stopTime = Cesium.JulianDate.addSeconds(
       startTime,
       routePositions.value.length * (1 / animationSpeed.value),
-      new Cesium.JulianDate(),
+      new Cesium.JulianDate()
     );
     props.viewer.clock.multiplier = animationSpeed.value;
     props.viewer.clock.shouldAnimate = true;
-    props.viewer.clock.onTick.addEventListener(updateProgress);
   
-    props.viewer.trackedEntity = droneEntity.value;
+    // 添加事件监听
+    props.viewer.clock.onTick.addEventListener(updateProgress);
+    props.viewer.scene.preRender.addEventListener(updateCamera);
   
     animationRunning.value = true;
+  };
+  
+  // 更新相机位置和朝向
+  const updateCamera = () => {
+    if (!animationRunning.value || !droneEntity.value) return;
+  
+    const currentPosition = droneEntity.value.position.getValue(
+      props.viewer.clock.currentTime
+    );
+    
+    if (!currentPosition) return;
+  
+    switch (cameraMode.value) {
+      case 'follow':
+        // 第三人称跟随视角
+        const transform = Cesium.Transforms.eastNorthUpToFixedFrame(currentPosition);
+        const rotationMatrix = Cesium.Matrix3.fromRotationZ(currentHeading.value);
+        
+        // 计算相机偏移
+        const cameraOffset = new Cesium.Cartesian3(
+          cameraDistance.value,
+          0,
+          cameraHeight.value
+        );
+        
+        // 应用旋转
+        const rotatedOffset = Cesium.Matrix3.multiplyByVector(
+          rotationMatrix,
+          cameraOffset,
+          new Cesium.Cartesian3()
+        );
+        
+        // 计算相机位置
+        const cameraPosition = Cesium.Matrix4.multiplyByPoint(
+          transform,
+          rotatedOffset,
+          new Cesium.Cartesian3()
+        );
+  
+        props.viewer.scene.camera.setView({
+          destination: cameraPosition,
+          orientation: {
+            heading: currentHeading.value,
+            pitch: Cesium.Math.toRadians(-20),
+            roll: 0
+          },
+          target: currentPosition
+        });
+        break;
+  
+      case 'top':
+        // 俯视视角
+        const topPosition = Cesium.Cartesian3.add(
+          currentPosition,
+          new Cesium.Cartesian3(0, 0, 100),
+          new Cesium.Cartesian3()
+        );
+        
+        props.viewer.scene.camera.setView({
+          destination: topPosition,
+          orientation: {
+            heading: 0,
+            pitch: Cesium.Math.toRadians(-90),
+            roll: 0
+          }
+        });
+        break;
+    }
   };
   
   const stopAnimation = () => {
@@ -2024,16 +2199,16 @@
     if (props.viewer.clock) {
       props.viewer.clock.shouldAnimate = false;
       props.viewer.clock.onTick.removeEventListener(updateProgress);
-    }
-  
-    if (props.viewer.trackedEntity === droneEntity.value) {
-      props.viewer.trackedEntity = undefined;
+      props.viewer.scene.preRender.removeEventListener(updateCamera);
     }
   
     animationRunning.value = false;
     animationProgress.value = 0;
+    currentHeading.value = 0;
+    currentPitch.value = 0;
   };
   
+  // 更新进度
   const updateProgress = () => {
     if (!animationRunning.value || !droneEntity.value?.position) return;
   
@@ -2052,6 +2227,7 @@
       stopAnimation();
     }
   };
+  
   
   // 辅助函数
   const calculateRouteLength = (positions) => {
@@ -2102,6 +2278,13 @@
   watch(animationSpeed, (newSpeed) => {
     if (animationRunning.value && props.viewer.clock) {
       props.viewer.clock.multiplier = newSpeed;
+    }
+  });
+  
+  // 添加相机参数监听
+  watch([cameraDistance, cameraHeight], () => {
+    if (animationRunning.value) {
+      updateCamera();
     }
   });
   
