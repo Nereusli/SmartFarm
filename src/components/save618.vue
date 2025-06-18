@@ -155,9 +155,9 @@
                   <input
                     type="range"
                     v-model.number="animationSpeed"
-                    min="1"
-                    max="20"
-                    step="1"
+                    min="0.1"
+                    max="5"
+                    step="0.1"
                   />
                   <span class="value-label">{{ animationSpeed }}x</span>
                 </div>
@@ -2019,46 +2019,59 @@
     }
   };
   
+  // 动画控制函数
   const startAnimation = () => {
     if (!routePositions.value.length) return;
   
     if (!droneEntity.value) {
+      // 创建无人机实体
       droneEntity.value = props.viewer.entities.add({
-        position: routePositions.value[0],
+        position: new Cesium.CallbackProperty((time) => {
+          if (!time || !droneEntity.value?.position) return routePositions.value[0];
+          
+          const currentPos = droneEntity.value.position.getValue(time);
+          if (!currentPos) return routePositions.value[0];
+  
+          const cartographic = Cesium.Cartographic.fromCartesian(currentPos);
+          const terrain = props.viewer.scene.globe.getHeight(cartographic) || 0;
+          const targetHeight = terrain + flightHeight.value;
+  
+          return Cesium.Cartesian3.fromRadians(
+            cartographic.longitude,
+            cartographic.latitude,
+            targetHeight
+          );
+        }, false),
         model: {
-          uri: "/model/test.glb",
-          minimumPixelSize: 32,
+          uri: "/model/bell.glb",
+          minimumPixelSize: 50,
           maximumScale: 20,
+          scale: 1,
           heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
-          scale: 1.0,
         },
         path: {
           resolution: 1,
           material: new Cesium.PolylineGlowMaterialProperty({
-            glowPower: 0.1,
+            glowPower: 0.9,
             color: Cesium.Color.YELLOW,
           }),
-          width: 2,
+          width: 4,
           show: true,
+          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND
         },
-        // 使用回调属性来动态更新方向
         orientation: new Cesium.CallbackProperty((time) => {
-          // 计算当前位置和下一个位置
           const currentPos = droneEntity.value.position.getValue(time);
           const nextTime = Cesium.JulianDate.addSeconds(time, 0.1, new Cesium.JulianDate());
           const nextPos = droneEntity.value.position.getValue(nextTime);
           
           if (currentPos && nextPos) {
-            // 计算方向向量
             const direction = Cesium.Cartesian3.subtract(
               nextPos,
               currentPos,
               new Cesium.Cartesian3()
             );
             
-            // 计算朝向角度
             const heading = Math.atan2(direction.y, direction.x);
-            // 计算俯仰角度
             const pitch = Math.atan2(
               direction.z,
               Math.sqrt(direction.x * direction.x + direction.y * direction.y)
@@ -2075,39 +2088,38 @@
           return undefined;
         }, false)
       });
-  
-      // 添加模型加载成功的处理
-      droneEntity.value.model.readyPromise
-        .then(() => {
-          console.log('模型加载成功');
-        })
-        .catch((error) => {
-          console.error('模型加载失败:', error);
-        });
     }
   
     const positionProperty = new Cesium.SampledPositionProperty();
-    // 使用 Hermite 插值提高平滑度
+    const startTime = Cesium.JulianDate.now();
+  
     positionProperty.setInterpolationOptions({
       interpolationDegree: 3,
       interpolationAlgorithm: Cesium.HermitePolynomialApproximation
     });
   
-    const startTime = Cesium.JulianDate.now();
-  
-    // 添加位置采样点
     routePositions.value.forEach((pos, index) => {
       const time = Cesium.JulianDate.addSeconds(
         startTime,
         index * (1 / animationSpeed.value),
         new Cesium.JulianDate()
       );
-      positionProperty.addSample(time, pos);
+  
+      const cartographic = Cesium.Cartographic.fromCartesian(pos);
+      const terrain = props.viewer.scene.globe.getHeight(cartographic) || 0;
+      const targetHeight = terrain + flightHeight.value;
+  
+      const adjustedPosition = Cesium.Cartesian3.fromRadians(
+        cartographic.longitude,
+        cartographic.latitude,
+        targetHeight
+      );
+  
+      positionProperty.addSample(time, adjustedPosition);
     });
   
     droneEntity.value.position = positionProperty;
   
-    // 设置时钟
     props.viewer.clock.startTime = startTime;
     props.viewer.clock.currentTime = startTime;
     props.viewer.clock.stopTime = Cesium.JulianDate.addSeconds(
@@ -2118,14 +2130,13 @@
     props.viewer.clock.multiplier = animationSpeed.value;
     props.viewer.clock.shouldAnimate = true;
   
-    // 添加事件监听
-    props.viewer.clock.onTick.addEventListener(updateProgress);
     props.viewer.scene.preRender.addEventListener(updateCamera);
+    props.viewer.clock.onTick.addEventListener(updateProgress);
   
     animationRunning.value = true;
   };
   
-  // 更新相机位置和朝向
+  // 更新相机位置和方向
   const updateCamera = () => {
     if (!animationRunning.value || !droneEntity.value) return;
   
@@ -2137,25 +2148,21 @@
   
     switch (cameraMode.value) {
       case 'follow':
-        // 第三人称跟随视角
         const transform = Cesium.Transforms.eastNorthUpToFixedFrame(currentPosition);
         const rotationMatrix = Cesium.Matrix3.fromRotationZ(currentHeading.value);
         
-        // 计算相机偏移
         const cameraOffset = new Cesium.Cartesian3(
           cameraDistance.value,
           0,
-          cameraHeight.value
+          cameraHeight.value + (flightHeight.value * 0.5)
         );
         
-        // 应用旋转
         const rotatedOffset = Cesium.Matrix3.multiplyByVector(
           rotationMatrix,
           cameraOffset,
           new Cesium.Cartesian3()
         );
         
-        // 计算相机位置
         const cameraPosition = Cesium.Matrix4.multiplyByPoint(
           transform,
           rotatedOffset,
@@ -2166,7 +2173,7 @@
           destination: cameraPosition,
           orientation: {
             heading: currentHeading.value,
-            pitch: Cesium.Math.toRadians(-20),
+            pitch: Cesium.Math.toRadians(-15),
             roll: 0
           },
           target: currentPosition
@@ -2174,10 +2181,9 @@
         break;
   
       case 'top':
-        // 俯视视角
         const topPosition = Cesium.Cartesian3.add(
           currentPosition,
-          new Cesium.Cartesian3(0, 0, 100),
+          new Cesium.Cartesian3(0, 0, flightHeight.value * 1.5),
           new Cesium.Cartesian3()
         );
         
@@ -2185,7 +2191,7 @@
           destination: topPosition,
           orientation: {
             heading: 0,
-            pitch: Cesium.Math.toRadians(-90),
+            pitch: Cesium.Math.toRadians(-75),
             roll: 0
           }
         });
@@ -2193,6 +2199,7 @@
     }
   };
   
+  // 停止动画
   const stopAnimation = () => {
     if (!animationRunning.value) return;
   
@@ -2202,11 +2209,16 @@
       props.viewer.scene.preRender.removeEventListener(updateCamera);
     }
   
+    if (props.viewer.trackedEntity === droneEntity.value) {
+      props.viewer.trackedEntity = undefined;
+    }
+  
     animationRunning.value = false;
     animationProgress.value = 0;
     currentHeading.value = 0;
     currentPitch.value = 0;
   };
+  
   
   // 更新进度
   const updateProgress = () => {
@@ -2278,6 +2290,27 @@
   watch(animationSpeed, (newSpeed) => {
     if (animationRunning.value && props.viewer.clock) {
       props.viewer.clock.multiplier = newSpeed;
+    }
+  });
+  
+  // 监听器
+  watch(flightHeight, (newHeight) => {
+    if (animationRunning.value && droneEntity.value) {
+      const currentTime = props.viewer.clock.currentTime;
+      const currentPos = droneEntity.value.position.getValue(currentTime);
+      if (currentPos) {
+        const cartographic = Cesium.Cartographic.fromCartesian(currentPos);
+        const terrain = props.viewer.scene.globe.getHeight(cartographic) || 0;
+        const targetHeight = terrain + newHeight;
+  
+        const adjustedPosition = Cesium.Cartesian3.fromRadians(
+          cartographic.longitude,
+          cartographic.latitude,
+          targetHeight
+        );
+        
+        droneEntity.value.position = new Cesium.ConstantPositionProperty(adjustedPosition);
+      }
     }
   });
   

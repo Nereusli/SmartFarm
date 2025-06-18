@@ -10,6 +10,7 @@
       </button>
         <div class="nav-item"@click="toggleBigScreen">数据监看</div>
         <div class="nav-item"@click="toggletest">农地量测</div>
+        <div class="nav-item"@click="toggletest2">突发事件</div>
       </div>
 
       <div class="nav-center">
@@ -313,6 +314,12 @@
 
        <!-- 弹出农机巡航面板 -->
       <DronePatrol2 ref="dronePatrolRef" v-if="showDronePanel2" :viewer="viewer" @close="toggletest" />
+
+      <!-- 弹出突发事件面板 -->
+      <Contingency ref="contingencyRef" v-if="showContingency" :viewer="viewer" @close="toggletest2" />
+
+     
+
     </div>
   </div>
 </template>
@@ -335,6 +342,8 @@ import ViewshedAnalysis from './components/ViewshedAnalysis.vue';
 import BufferAnalysis from './components/BufferAnalysis.vue';
 
 import DronePatrol2 from './components/DronePatrol2.vue';//引入农机巡航组件2
+
+import Contingency from "./components/Contingency.vue";
 
 //新功能
 import SceneEffects from './components/newFunction/SceneEffects.vue';//引入场景效果组件
@@ -363,6 +372,12 @@ const toggletest = () => {
   showDronePanel2.value = !showDronePanel2.value;
 };
 
+//测试突发事件
+const showContingency = ref(false); // 控制突发事件面板的显示状态
+const toggletest2 = () => {
+  showContingency.value = !showContingency.value;
+  console.log('突发事件面板切换状态:', showContingency.value);
+};
 
 
 //大屏显示
