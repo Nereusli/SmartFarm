@@ -210,6 +210,10 @@ const optimizationProgress = ref(0);
 const routeLength = ref(0);
 const flightHeight = ref(30);
 
+//闪动
+const glowScale = ref(1.0);
+let glowAnimationInterval;
+
 // GA parameters
 const populationSize = ref(50);
 const maxGenerations = ref(100);
@@ -313,9 +317,11 @@ const addEventPoint = (position) => {
   );
 
   const isBaseStation = eventPoints.value.length === 0;
-  const glowColor = isBaseStation 
-    ? {r: 0, g: 150, b: 255}  // 基站蓝色
-    : {r: 255, g: 255, b: 0}; // 事件点黄色
+  const baseWidth = isBaseStation ? 60 : 40;
+  const baseHeight = isBaseStation ? 60 : 40;
+  // const glowColor = isBaseStation 
+  //   ? {r: 0, g: 150, b: 255}  // 基站蓝色
+  //   : {r: 255, g: 255, b: 0}; // 事件点黄色
 
   const pointEntity = props.viewer.entities.add({
     position: adjustedPosition,
@@ -332,9 +338,34 @@ const addEventPoint = (position) => {
       }, false)
     },
     billboard: {
-      image: createGlowCanvas(glowColor),
-      width: isBaseStation ? 60 : 40,
-      height: isBaseStation ? 60 : 40,
+      image: new Cesium.CallbackProperty(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const context = canvas.getContext('2d');
+
+        const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+        if (isBaseStation) {
+          gradient.addColorStop(0, 'rgba(0, 150, 255, 1)');
+          gradient.addColorStop(0.3, 'rgba(0, 150, 255, 0.3)');
+          gradient.addColorStop(1, 'rgba(0, 150, 255, 0)');
+        } else {
+          gradient.addColorStop(0, 'rgba(255, 255, 0, 1)');
+          gradient.addColorStop(0.3, 'rgba(255, 255, 0, 0.3)');
+          gradient.addColorStop(1, 'rgba(255, 255, 0, 0)');
+        }
+
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 64, 64);
+
+        return canvas;
+      }, false),
+      width: new Cesium.CallbackProperty(() => {
+        return baseWidth * glowScale.value;
+      }, false),
+      height: new Cesium.CallbackProperty(() => {
+        return baseHeight * glowScale.value;
+      }, false),
       scaleByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.5),
       translucencyByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.3),
       verticalOrigin: Cesium.VerticalOrigin.CENTER,
@@ -366,6 +397,11 @@ const addEventPoint = (position) => {
   }
 
   eventPoints.value.push(pointEntity);
+
+  // 启动光晕动画（如果还没启动）
+  if (!glowAnimationInterval) {
+  startGlowAnimation();
+  }
 
   // 自动聚焦到新添加的点
   props.viewer.camera.flyTo({
@@ -737,10 +773,28 @@ const clearRouteEntities = () => {
   animationProgress.value = 0;
 };
 
+// 添加在其他方法之后
+const startGlowAnimation = () => {
+  if (glowAnimationInterval) {
+    clearInterval(glowAnimationInterval);
+  }
+  
+  glowAnimationInterval = setInterval(() => {
+    const time = Date.now() / 500; // 控制闪烁速度
+    glowScale.value = 2.8 + Math.sin(time) * 0.4; // 在0.4-1.2之间变化
+  }, 16);
+};
+
+// 修改现有的 clearAll 函数，添加动画清理
 const clearAll = () => {
   stopAnimation();
   clearRouteEntities();
   
+  if (glowAnimationInterval) {
+    clearInterval(glowAnimationInterval);
+    glowAnimationInterval = null;
+  }
+
   eventPoints.value.forEach(point => {
     if (props.viewer.entities.contains(point)) {
       props.viewer.entities.remove(point);
@@ -756,13 +810,17 @@ const clearAll = () => {
   optimizationProgress.value = 0;
 };
 
-// Lifecycle hooks
+// 修改 onBeforeUnmount 钩子，添加动画清理
 onBeforeUnmount(() => {
   document.removeEventListener('mousemove', handleDrag);
   document.removeEventListener('mouseup', stopDrag);
   stopAnimation();
+  if (glowAnimationInterval) {
+    clearInterval(glowAnimationInterval);
+  }
   clearAll();
 });
+
 </script>
 
 <style scoped>
