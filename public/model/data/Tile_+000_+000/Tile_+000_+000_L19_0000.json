@@ -1,0 +1,29 @@
+{
+	"asset":{
+		"version":"0.0",
+		"tilesetVersion":"1.2.3"
+	},
+
+	"geometricError":4,
+
+	"root":{
+		"boundingVolume":{
+			"sphere":[-2267136.9493870293,4970951.5137910079,3280220.366462911,17.560708999633789]
+		},
+		"geometricError":4,
+		"content":{
+			"url":"Tile_+000_+000_L19_0000.b3dm"
+		},
+		"children":[
+			{
+				"boundingVolume":{
+					"sphere":[-2267136.7991840499,4970951.6593940435,3280220.1503493758,16.54261302947998]
+				},
+				"geometricError":2,
+				"content":{
+					"url":"Tile_+000_+000_L20_00000.json"
+				}
+			}
+		]
+	}
+}
