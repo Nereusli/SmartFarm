@@ -689,17 +689,62 @@ const planRoute = async () => {
       routeLength.value = calculateRouteLength(route);
 
       const pathEntity = props.viewer.entities.add({
-        polyline: {
-          positions: route,
-          width: 2,
-          material: new Cesium.PolylineGlowMaterialProperty({
-            color: Cesium.Color.CYAN.withAlpha(0.8),
-            glowPower: 0.25
-          }),
-          clampToGround: false
-        }
-      });
-      routeEntities.value.push(pathEntity);
+      polyline: {
+        positions: route,
+        width: 5.5, // 加粗线条
+        material: new Cesium.PolylineGlowMaterialProperty({
+          color: Cesium.Color.RED.withAlpha(0.8), // 改为红色
+          glowPower: 0.7,  // 增强发光效果
+          taperPower: 0.3  // 调整锥形效果
+        }),
+        clampToGround: false
+      }
+    });
+
+    // 添加闪烁动画路径
+    const pathAnimationGlow = props.viewer.entities.add({
+      polyline: {
+        positions: route,
+        width: 10, // 加宽动画效果
+        material: new Cesium.PolylineDashMaterialProperty({
+          color: Cesium.Color.fromCssColorString('#ff3333'), // 鲜艳的红色
+          gapColor: Cesium.Color.fromCssColorString('#ff9999'), // 浅红色
+          dashLength: 20.0, // 增加虚线长度
+          dashPattern: 255  // 虚线样式
+        })
+      }
+    });
+
+    // 添加流动效果
+    const pathAnimationFlow = props.viewer.entities.add({
+      polyline: {
+        positions: route,
+        width: 8,
+        material: new Cesium.PolylineTrailMaterialProperty({
+          color: Cesium.Color.fromCssColorString('#ff4444'), // 警示红色
+          duration: 1000, // 加快动画速度
+
+        })
+      }
+    });
+
+    // 添加额外的脉冲效果
+    const pathPulse = props.viewer.entities.add({
+      polyline: {
+        positions: route,
+        width: new Cesium.CallbackProperty(() => {
+          return 4 + Math.sin(Date.now() / 100) * 2; // 创建呼吸效果
+        }, false),
+        material: new Cesium.ColorMaterialProperty(
+          new Cesium.CallbackProperty(() => {
+            return Cesium.Color.RED.withAlpha(0.3 + Math.sin(Date.now() / 200) * 0.2);
+          }, false)
+        )
+      }
+    });
+
+    // 将所有效果添加到实体数组
+    routeEntities.value.push(pathEntity, pathAnimationGlow, pathAnimationFlow, pathPulse);
 
       createDroneEntity();
       props.viewer.zoomTo(routeEntities.value);
@@ -875,6 +920,8 @@ const clearAll = () => {
   if (droneStation.value?.entity) {
     props.viewer.entities.remove(droneStation.value.entity);
   }
+
+    props.viewer.entities.removeAll(); // 清除所有实体
   
   eventPoints.value = [];
   droneStation.value = null;

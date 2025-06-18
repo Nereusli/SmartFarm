@@ -328,6 +328,8 @@
 //样式
 import "./Style/App.css"
 
+import registerPolylineTrailLinkMaterial from './Style/js/registerPolylineTrailLinkMaterial.js';//引入自定义材质
+
 
 import { onMounted} from 'vue'//引入vue的onMounted
 import * as Cesium from 'cesium'//把cesium引入进来，支持cesium.
@@ -849,6 +851,9 @@ const loadGLTF = () => {
 onMounted(async () => {
 
   Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJhYTk5ZDMxZi0xNmIwLTRlZWUtYTI3NC03YjM2NjYzNDUxMjEiLCJpZCI6MjkzOTMxLCJpYXQiOjE3NDQ2MzA3NzB9._4ymqlBgbHM5bfFoLGCwomS9uR54_a3bjvg07aCdOTk";
+
+  registerPolylineTrailLinkMaterial() // 注册自定义材质
+  console.log('自定义材质注册完成');
 
   //默认显示的视角在中国/武汉-传入经纬度——一个矩形视图框
   Cesium.Camera.DEFAULT_VIEW_RECTANGLE = Cesium.Rectangle.fromDegrees(

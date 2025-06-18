@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <!-- Use correct character set. -->
+    <meta charset="utf-8">
+    <!-- Tell IE to use the latest, best version. -->
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <!-- Make the application on mobile take up the full browser screen and disable user scaling. -->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">
+    <title>飞线!</title>
+    <link rel="stylesheet" type="text/css" href="Cesium/Widgets/widgets.css" />
+	<script type="text/javascript" src="Cesium/Cesium.js"></script>
+	<script type="text/javascript" src="AnimationDashLine.js"></script>
+    <style>
+        html,
+        body,
+        #cesiumContainer {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body>
+<div id="cesiumContainer"></div>
+<script>
+	viewer = new Cesium.Viewer('cesiumContainer', {
+		selectionIndicator: false, // 去掉选中指示
+		animation: false, // 去掉时钟
+		baseLayerPicker: false,
+		homeButton: false,
+		geocoder: false, // 去掉搜索 
+		timeline: false,
+		navigation:false,
+		sceneMode: Cesium.SceneMode.SCENE2D,
+		navigationHelpButton: false, // 去掉帮助
+		infoBox: false, // 去掉信息框
+		fullscreenButton: false, // 去掉全屏
+		imageryProvider: new Cesium.WebMapServiceImageryProvider({
+			url : 'http://localhost:8080/geoserver/wms',
+			layers : 'china:world'		
+		})
+	});
+	scene = viewer.scene;
+	
+	var camera = scene.camera;
+	camera.setView({destination: Cesium.Rectangle.fromDegrees(80, 10, 140, 50)});
+	scene.screenSpaceCameraController.enableTranslate = false; // 禁止平移
+	scene.screenSpaceCameraController.enableZoom = false; // 禁止缩放
+	drawLine(viewer, {x: 90, y: 20, z: 300}, {x: 130, y: 40, z: 300},  Cesium.Color.GREEN);	
+	
+</script>
+</body>
+
+</html>
