@@ -286,6 +286,24 @@ const startPointPicking = () => {
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 };
 
+// 新增函数 - 创建光晕效果
+const createGlowCanvas = (color) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext('2d');
+
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, `rgba(${color.r}, ${color.g}, ${color.b}, 1)`);
+  gradient.addColorStop(0.3, `rgba(${color.r}, ${color.g}, ${color.b}, 0.3)`);
+  gradient.addColorStop(1, `rgba(${color.r}, ${color.g}, ${color.b}, 0)`);
+
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+
+  return canvas;
+};
+
 const addEventPoint = (position) => {
   const cartographic = Cesium.Cartographic.fromCartesian(position);
   const adjustedPosition = Cesium.Cartesian3.fromRadians(
@@ -294,54 +312,72 @@ const addEventPoint = (position) => {
     flightHeight.value
   );
 
+  const isBaseStation = eventPoints.value.length === 0;
+  const glowColor = isBaseStation 
+    ? {r: 0, g: 150, b: 255}  // 基站蓝色
+    : {r: 255, g: 255, b: 0}; // 事件点黄色
+
   const pointEntity = props.viewer.entities.add({
     position: adjustedPosition,
-    point: {
-      pixelSize: 12,
-      color: Cesium.Color.RED,
-      outlineColor: Cesium.Color.WHITE,
-      outlineWidth: 2,
+    model: {
+      uri: "/model/台灯.glb",
+      minimumPixelSize: 32,
+      maximumScale: 20,
+      scale: isBaseStation ? 1.5 : 1.0,
+      heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+      color: new Cesium.CallbackProperty(() => {
+        const pulse = (Math.sin(Date.now() / 1000) + 1) / 2;
+        const baseColor = isBaseStation ? Cesium.Color.BLUE : Cesium.Color.YELLOW;
+        return baseColor.withAlpha(0.7 + 0.3 * pulse);
+      }, false)
+    },
+    billboard: {
+      image: createGlowCanvas(glowColor),
+      width: isBaseStation ? 60 : 40,
+      height: isBaseStation ? 60 : 40,
+      scaleByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.5),
+      translucencyByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.3),
+      verticalOrigin: Cesium.VerticalOrigin.CENTER,
       heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND
     },
     label: {
-      text: `事件点 ${eventPoints.value.length + 1}`,
-      font: '14px sans-serif',
+      text: isBaseStation ? '无人机基站' : `事件点 ${eventPoints.value.length + 1}`,
+      font: '16px sans-serif',
       fillColor: Cesium.Color.WHITE,
       outlineColor: Cesium.Color.BLACK,
       outlineWidth: 2,
       style: Cesium.LabelStyle.FILL_AND_OUTLINE,
       verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-      pixelOffset: new Cesium.Cartesian2(0, -10)
+      pixelOffset: new Cesium.Cartesian2(0, isBaseStation ? -60 : -50),
+      heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+      backgroundColor: isBaseStation 
+        ? Cesium.Color.BLUE.withAlpha(0.3)
+        : Cesium.Color.BLACK.withAlpha(0.5),
+      showBackground: true,
+      backgroundPadding: new Cesium.Cartesian2(10, 5)
     }
   });
-  
-  eventPoints.value.push(pointEntity);
-  
+
   if (!hasStation.value) {
     droneStation.value = {
       position: adjustedPosition,
-      entity: props.viewer.entities.add({
-        position: adjustedPosition,
-        point: {
-          pixelSize: 16,
-          color: Cesium.Color.BLUE,
-          outlineColor: Cesium.Color.WHITE,
-          outlineWidth: 2,
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND
-        },
-        label: {
-          text: '无人机基站',
-          font: '14px sans-serif',
-          fillColor: Cesium.Color.WHITE,
-          outlineColor: Cesium.Color.BLACK,
-          outlineWidth: 2,
-          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-          pixelOffset: new Cesium.Cartesian2(0, -30)
-        }
-      })
+      entity: pointEntity
     };
   }
+
+  eventPoints.value.push(pointEntity);
+
+  // 自动聚焦到新添加的点
+  props.viewer.camera.flyTo({
+    destination: Cesium.Cartesian3.fromRadians(
+      cartographic.longitude,
+      cartographic.latitude,
+      cartographic.height + 500
+    ),
+    duration: 1.5
+  });
+
+  return pointEntity;
 };
 
 // File handling methods
@@ -592,7 +628,7 @@ const createDroneEntity = () => {
   droneEntity.value = props.viewer.entities.add({
     position: routePositions.value[0],
     model: {
-      uri: '/models/drone.glb',
+      uri: '/models/bell.glb',
       minimumPixelSize: 32,
       maximumScale: 20,
       heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
