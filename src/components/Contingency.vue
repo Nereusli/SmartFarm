@@ -357,8 +357,6 @@ const addEventPoint = (position) => {
     },
       billboard: {
         image: new Cesium.CallbackProperty(() => {
-      // 添加日志
-      console.log('更新光晕图像');
       const canvas = document.createElement('canvas');
       canvas.width = 64;
       canvas.height = 64;
@@ -381,7 +379,6 @@ const addEventPoint = (position) => {
       return canvas;
     }, false),
       width: new Cesium.CallbackProperty(() => {
-        console.log('更新光晕大小:', baseWidth * glowScale.value);
         return baseWidth * glowScale.value;
       }, false),
       height: new Cesium.CallbackProperty(() => {
@@ -412,6 +409,56 @@ const addEventPoint = (position) => {
     }
   });
 
+  // 创建光晕效果
+  const glowEntity = props.viewer.entities.add({
+    position: adjustedPosition,
+    billboard: {
+      image: new Cesium.CallbackProperty(() => {
+        const canvas = document.createElement('canvas');
+        const size = 256;
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d');
+
+        // 使用当前的 glowScale 值来调整光晕大小和透明度
+        const currentScale = glowScale.value;
+        const gradient = context.createRadialGradient(
+          size/2, size/2, 0,
+          size/2, size/2, size/2 * currentScale
+        );
+
+        if (isBaseStation) {
+          // 基站蓝色光晕
+          gradient.addColorStop(0, `rgba(0, 150, 255, ${0.6 * currentScale})`);
+          gradient.addColorStop(0.3, `rgba(0, 100, 255, ${0.3 * currentScale})`);
+          gradient.addColorStop(0.7, `rgba(0, 50, 255, ${0.1 * currentScale})`);
+          gradient.addColorStop(1, 'rgba(0, 0, 255, 0)');
+        } else {
+          // 事件点黄色光晕
+          gradient.addColorStop(0, `rgba(255, 255, 0, ${0.6 * currentScale})`);
+          gradient.addColorStop(0.3, `rgba(255, 200, 0, ${0.3 * currentScale})`);
+          gradient.addColorStop(0.7, `rgba(255, 150, 0, ${0.1 * currentScale})`);
+          gradient.addColorStop(1, 'rgba(255, 100, 0, 0)');
+        }
+
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, size, size);
+        return canvas;
+      }, false),
+      width: new Cesium.CallbackProperty(() => {
+        return (isBaseStation ? 150 : 100) * glowScale.value;
+      }, false),
+      height: new Cesium.CallbackProperty(() => {
+        return (isBaseStation ? 150 : 100) * glowScale.value;
+      }, false),
+      scaleByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.5),
+      translucencyByDistance: new Cesium.NearFarScalar(1000, 1.0, 5000, 0.3),
+      verticalOrigin: Cesium.VerticalOrigin.CENTER,
+      heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+      pixelOffset: new Cesium.Cartesian2(0, 0)
+    }
+  });
+
   if (!hasStation.value) {
     droneStation.value = {
       position: adjustedPosition,
@@ -436,7 +483,7 @@ const addEventPoint = (position) => {
     duration: 1.5
   });
 
-  return pointEntity;
+  return pointEntity, glowEntity;
 };
 
 // File handling methods
