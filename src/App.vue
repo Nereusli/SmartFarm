@@ -11,6 +11,7 @@
         <div class="nav-item"@click="toggleBigScreen">数据监看</div>
         <div class="nav-item"@click="toggletest">农地量测</div>
         <div class="nav-item"@click="toggletest2">突发事件</div>
+        <div class="nav-item"@click="toggletest3">高效路径规划</div>
       </div>
 
       <div class="nav-center">
@@ -318,6 +319,9 @@
       <!-- 弹出突发事件面板 -->
       <Contingency ref="contingencyRef" v-if="showContingency" :viewer="viewer" @close="toggletest2" />
 
+      <!-- 弹出路径规划面板 -->
+      <Path ref="pathRef" v-if="showPath" :viewer="viewer" @close="toggletest3" />
+
      
 
     </div>
@@ -352,7 +356,7 @@ import SceneEffects from './components/newFunction/SceneEffects.vue';//引入场
 import FarmPlanning from './components/newFunction/FarmPlanning.vue';
 import DronePatrol from './components/newFunction/DronePatrol.vue';
 import DisasterSimulation from './components/newFunction/DisasterSimulation.vue';//引入灾害模拟组件
-
+import Path from './components/newFunction/Path.vue';//引入路径规划组件
 
 //样式相关的变量——显示消失功能面板
 const showLeftBox = ref(false) // 新增控制 left-box 显示的变量
@@ -372,6 +376,14 @@ const toggleDropdown = () => {
 const showDronePanel2 = ref(false); // 控制农地量测面板的显示状态
 const toggletest = () => {
   showDronePanel2.value = !showDronePanel2.value;
+};
+
+//path
+const showPath = ref(false); // 控制路径规划面板的显示状态
+const toggletest3 = () => {
+  showPath.value = !showPath.value;
+  console.log('路径规划面板切换状态:', showPath.value);
+ 
 };
 
 //测试突发事件
