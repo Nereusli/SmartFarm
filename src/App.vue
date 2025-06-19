@@ -356,7 +356,7 @@ import SceneEffects from './components/newFunction/SceneEffects.vue';//引入场
 import FarmPlanning from './components/newFunction/FarmPlanning.vue';
 import DronePatrol from './components/newFunction/DronePatrol.vue';
 import DisasterSimulation from './components/newFunction/DisasterSimulation.vue';//引入灾害模拟组件
-import Path from './components/newFunction/Path.vue';//引入路径规划组件
+import Path from './components/Path.vue';//引入路径规划组件
 
 //样式相关的变量——显示消失功能面板
 const showLeftBox = ref(false) // 新增控制 left-box 显示的变量

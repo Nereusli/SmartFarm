@@ -19,6 +19,24 @@
             <i class="section-icon">📁</i>
             区域选择
           </div>
+
+           <!-- 校园区域 -->
+           <div class="preset-select-container">
+              <div class="preset-select-label">
+                <i class="section-icon">🌏</i>
+                未来城校区
+              </div>
+              <div class="preset-select-dropdown">
+                <select v-model="presetGeoJson" @change="handlePresetChange" :disabled="isProcessing">
+                  <option value="">请选择预设区域</option>
+                  <option value="wlc">未来城建筑物</option>
+                  <option value="walkable">未来城步行可达区</option>
+                </select>
+                <span class="preset-select-icon">▼</span>
+              </div>
+            </div>
+
+
           <div class="upload-container">
             <button
               class="upload-btn"
@@ -45,6 +63,8 @@
             <span>已加载 {{ geoJsonFeatures.length }} 个巡航区域</span>
           </div>
         </div>
+
+
 
         <!-- 区域类型选择 -->
         <div class="area-type-selection">
@@ -362,6 +382,37 @@ const toggleCollapse = (e) => {
   isCollapsed.value = !isCollapsed.value;
 };
 
+// 预设区域选择
+const presetGeoJson = ref("");
+// 选择预设区域后自动加载对应的geojson
+const handlePresetChange = async () => {
+  if (!presetGeoJson.value) return;
+  isProcessing.value = true;
+  loadingText.value = "正在加载预设区域...";
+
+  let url = "";
+  if (presetGeoJson.value === "wlc") {
+    url = "/model/wlc.geojson";
+  } else if (presetGeoJson.value === "walkable") {
+    url = "/model/步行可达区.geojson";
+  }
+
+  try {
+    const response = await fetch(url);
+    const geojson = await response.json();
+    geoJsonFeatures.value = Array.isArray(geojson.features)
+      ? geojson.features
+      : [geojson];
+    await loadGeoJsonToScene(); // 你已有的函数
+    loadingText.value = `预设区域加载完成，共 ${geoJsonFeatures.value.length} 个区域`;
+  } catch (error) {
+    loadingText.value = "加载预设区域失败";
+    console.error(error);
+  } finally {
+    isProcessing.value = false;
+  }
+};
+
 // 计算属性
 const hasData = computed(
   () => geoJsonFeatures.value.length > 0 || routePositions.value.length > 0,
@@ -659,11 +710,20 @@ const loadGeoJsonToScene = async () => {
     clearExistingEntities();
 
     // 准备样式选项
-    const styleOptions = {
+    const polygonStyleOptions = {
       stroke: true,
       fill: true,
       strokeColor: Cesium.Color.ORANGE,
       fillColor: Cesium.Color.YELLOW.withAlpha(0.3),
+      strokeWidth: 2,
+      clampToGround: true,
+    };
+
+    const multiPolygonStyleOptions = {
+      stroke: true,
+      fill: true,
+      strokeColor: Cesium.Color.BLUE,
+      fillColor: Cesium.Color.BLUE.withAlpha(0.3),
       strokeWidth: 2,
       clampToGround: true,
     };
@@ -677,23 +737,27 @@ const loadGeoJsonToScene = async () => {
     // 使用GeoJsonDataSource加载数据
     const dataSource = await Cesium.GeoJsonDataSource.load(
       geoJsonData,
-      styleOptions,
+      polygonStyleOptions,
     );
 
     // 处理每个实体
     const entities = dataSource.entities.values;
     for (const entity of entities) {
       if (entity.polygon) {
+        // 根据是否为MultiPolygon选择样式
+        const isMultiPolygon = entity.properties?.isMultiPolygon?.getValue();
+        const style = isMultiPolygon ? multiPolygonStyleOptions : polygonStyleOptions;
+
         // 设置多边形样式
         entity.polygon.material = new Cesium.ColorMaterialProperty(
-          styleOptions.fillColor,
+          style.fillColor,
         );
         entity.polygon.outline = true;
-        entity.polygon.outlineColor = styleOptions.strokeColor;
-        entity.polygon.outlineWidth = styleOptions.strokeWidth;
+        entity.polygon.outlineColor = style.strokeColor;
+        entity.polygon.outlineWidth = style.strokeWidth;
 
         // 特别处理 MultiPolygon 的内部环
-        if (entity.properties?.isMultiPolygon?.getValue()) {
+        if (isMultiPolygon) {
           // 获取原始的 MultiPolygon 坐标数据
           const coordinates = entity.properties.coordinates?.getValue();
           if (coordinates) {
@@ -712,9 +776,9 @@ const loadGeoJsonToScene = async () => {
                   props.viewer.entities.add({
                     polyline: {
                       positions: [...positions, positions[0]], // 闭合环
-                      width: styleOptions.strokeWidth,
+                      width: multiPolygonStyleOptions.strokeWidth,
                       material: new Cesium.ColorMaterialProperty(
-                        Cesium.Color.ORANGE.withAlpha(0.8),
+                        Cesium.Color.DEEPSKYBLUE.withAlpha(0.8), // Changed to bright deep blue
                       ),
                       clampToGround: true,
                     },
@@ -749,11 +813,11 @@ const loadGeoJsonToScene = async () => {
             props.viewer.entities.add({
               polyline: {
                 positions: [...positions, positions[0]], // 闭合环
-                width: styleOptions.strokeWidth,
+                width: multiPolygonStyleOptions.strokeWidth,
                 material: new Cesium.ColorMaterialProperty(
-                  index === 0 // 外环使用橙色，内环使用稍亮的颜色
-                    ? Cesium.Color.ORANGE
-                    : Cesium.Color.fromCssColorString("#FFB74D"),
+                  index === 0 // 外环使用蓝色，内环使用较亮的深蓝色
+                    ? Cesium.Color.BLUE
+                    : Cesium.Color.DEEPSKYBLUE, // Changed to bright deep blue
                 ),
                 clampToGround: true,
               },
@@ -790,6 +854,7 @@ const clearExistingEntities = () => {
     }
   });
   geoJsonEntities.value = [];
+  props.viewer.entities.removeAll();
 };
 
 // 添加实体标签
@@ -2814,5 +2879,83 @@ onBeforeUnmount(() => {
   background: rgba(124, 255, 203, 0.15);
 }
 
+/* 预设区域下拉框样式，参考 area-type-selection 风格 */
+
+.preset-select-container {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 8px;
+  padding: 12px 12px 6px 12px;
+  margin-bottom: 12px;
+  transition: background 0.3s;
+  box-sizing: border-box;
+}
+
+.preset-select-container:hover {
+  background: rgba(0, 0, 0, 0.23);
+}
+
+.preset-select-label {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #7cffcb;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(124, 255, 203, 0.16);
+  gap: 6px;
+}
+
+.preset-select-dropdown {
+  position: relative;
+  margin-bottom: 4px;
+}
+
+.preset-select-dropdown select {
+  width: 100%;
+  padding: 9px 12px;
+  background: rgba(124, 255, 203, 0.09);
+  border: 1px solid rgba(124, 255, 203, 0.28);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 13px;
+  appearance: none;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.preset-select-dropdown select:hover:not(:disabled) {
+  background: rgba(124, 255, 203, 0.2);
+  box-shadow: 0 2px 8px rgba(124, 255, 203, 0.16);
+  transform: translateY(-1px);
+}
+
+.preset-select-dropdown select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.preset-select-dropdown .preset-select-icon {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(124, 255, 203, 0.7);
+  pointer-events: none;
+  font-size: 14px;
+  transition: transform 0.3s;
+}
+
+.preset-select-dropdown:hover .preset-select-icon {
+  transform: translateY(-50%) scale(1.08);
+}
+
+.preset-select-dropdown select option {
+  background-color: rgba(30, 31, 48, 0.97);
+  color: #fff;
+  padding: 8px 12px;
+  font-size: 13px;
+}
 
 </style>
