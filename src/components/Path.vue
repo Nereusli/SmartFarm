@@ -1,404 +1,123 @@
 <template>
-    <div class="path-panel" ref="panelRef">
-      <div class="panel-header" @mousedown="startDrag">
-        <div class="drag-indicator">::::</div>
-        <div class="panel-title">
-          <i class="title-icon">🗺️</i> 路径规划
-          <button class="collapse-btn" @click.stop="toggleCollapse">
-            {{ isCollapsed ? '⬇️' : '⬆️' }}
-          </button>
-        </div>
-        <button class="panel-close" @click="$emit('close')">×</button>
-      </div>
-  
-      <div class="panel-content" :class="{ 'collapsed': isCollapsed }">
-        <div class="controls">
-          <!-- 加载可达区按钮 -->
-          <button 
-            class="control-btn"
-            @click="loadWalkableArea"
-            :disabled="isProcessing"
-          >
-            <i class="btn-icon">📍</i>
-            {{ hasAreaLoaded ? '重新加载可达区' : '加载可达区' }}
-          </button>
-  
-          <!-- 规划路径按钮 -->
-          <button 
-            class="control-btn"
-            @click="planRoute"
-            :disabled="isProcessing || !hasAreaLoaded"
-          >
-            <i class="btn-icon">🗺️</i>
-            规划路径
-          </button>
-  
-          <!-- 清除按钮 -->
-          <button 
-            class="control-btn clear-btn"
-            @click="clearAll"
-            :disabled="!hasAreaLoaded"
-          >
-            <i class="btn-icon">🗑️</i>
-            清除数据
-          </button>
-        </div>
-  
-        <!-- 状态信息 -->
-        <div class="status-info" v-if="hasAreaLoaded || isProcessing">
-          <div class="info-row">
-            <span class="info-label">当前状态:</span>
-            <span class="info-value">{{ currentStatus }}</span>
-          </div>
-        </div>
-      </div>
-  
-      <!-- 加载遮罩 -->
-      <div class="loading-overlay" v-if="isProcessing">
-        <div class="loading-spinner"></div>
-        <div class="loading-text">{{ loadingText }}</div>
-      </div>
+    <div class="path-container">
+      <h2>步行可达区路径规划</h2>
+      <div id="map" class="map"></div>
+      <button @click="handlePlanRoute" class="plan-btn">路径规划</button>
     </div>
   </template>
   
-  <script setup>
-  import { ref, computed, onMounted } from 'vue'
-  import * as Cesium from 'cesium'
+  <script>
+  import * as turf from "@turf/turf";
+  import axios from "axios";
   
-  const props = defineProps({
-    viewer: {
-      type: Object,
-      required: true
-    }
-  })
-  
-  const emit = defineEmits(['close'])
-  
-  // 状态变量
-  const isProcessing = ref(false)
-  const loadingText = ref('')
-  const hasAreaLoaded = ref(false)
-  const isCollapsed = ref(false)
-  const panelRef = ref(null)
-  
-  // 实体存储
-  const areaDataSource = ref(null)
-  const routeEntity = ref(null)
-  
-  // 计算属性
-  const currentStatus = computed(() => {
-    if (isProcessing.value) return loadingText.value
-    if (!hasAreaLoaded.value) return '等待加载可达区'
-    return '可达区已加载'
-  })
-  
-  // 面板拖拽相关
-  const isDragging = ref(false)
-  const dragOffset = ref({ x: 0, y: 0 })
-  
-  const startDrag = (e) => {
-    if (e.target.closest('.panel-close')) return
-    
-    isDragging.value = true
-    const rect = panelRef.value.getBoundingClientRect()
-    dragOffset.value = {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    }
-  
-    document.addEventListener('mousemove', handleDrag)
-    document.addEventListener('mouseup', stopDrag)
-  }
-  
-  const handleDrag = (e) => {
-    if (!isDragging.value) return
-  
-    const x = e.clientX - dragOffset.value.x
-    const y = e.clientY - dragOffset.value.y
-  
-    const maxX = window.innerWidth - panelRef.value.offsetWidth
-    const maxY = window.innerHeight - panelRef.value.offsetHeight
-  
-    panelRef.value.style.left = `${Math.min(Math.max(0, x), maxX)}px`
-    panelRef.value.style.top = `${Math.min(Math.max(0, y), maxY)}px`
-  }
-  
-  const stopDrag = () => {
-    isDragging.value = false
-    document.removeEventListener('mousemove', handleDrag)
-    document.removeEventListener('mouseup', stopDrag)
-  }
-  
-  // 面板收缩
-  const toggleCollapse = (e) => {
-    e.stopPropagation()
-    isCollapsed.value = !isCollapsed.value
-  }
-  
-  // 加载可达区
-  const loadWalkableArea = async () => {
-    if (!props.viewer) return
-  
-    try {
-      isProcessing.value = true
-      loadingText.value = '正在加载可达区...'
-  
-      // 清除现有数据
-      clearAll()
-  
-      // 加载 GeoJSON 文件
-      const response = await fetch('/model/步行可达区.geojson')
-      const geojsonData = await response.json()
-  
-      // 设置样式选项
-      const styleOptions = {
-        stroke: true,
-        fill: true,
-        strokeColor: Cesium.Color.BLUE,
-        fillColor: Cesium.Color.BLUE.withAlpha(0.3),
-        strokeWidth: 2,
-        clampToGround: true
-      }
-  
-      // 使用 GeoJsonDataSource 加载数据
-      areaDataSource.value = await Cesium.GeoJsonDataSource.load(geojsonData, styleOptions)
-  
-      // 设置多边形样式
-      areaDataSource.value.entities.values.forEach(entity => {
-        if (entity.polygon) {
-          entity.polygon.material = new Cesium.ColorMaterialProperty(styleOptions.fillColor)
-          entity.polygon.outline = true
-          entity.polygon.outlineColor = styleOptions.strokeColor
-          entity.polygon.outlineWidth = styleOptions.strokeWidth
+  export default {
+    name: "Path",
+    data() {
+      return {
+        geojson: null,
+        map: null,
+        polygonsLayer: null,
+        routeLayer: null,
+        plannedRoute: null, // 规划出的路径
+      };
+    },
+    mounted() {
+      this.initMap();
+      this.loadGeoJson();
+    },
+    methods: {
+      async loadGeoJson() {
+        // 相对路径加载GeoJSON
+        const response = await axios.get("public/model/步行可达区.geojson");
+        this.geojson = response.data;
+        this.drawPolygons();
+      },
+      initMap() {
+        // 使用leaflet展示地图
+        this.map = L.map("map").setView([31.22, 121.48], 14); // 默认上海中心
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap contributors"
+        }).addTo(this.map);
+      },
+      drawPolygons() {
+        if (this.polygonsLayer) {
+          this.map.removeLayer(this.polygonsLayer);
         }
-      })
-  
-      // 添加到查看器
-      await props.viewer.dataSources.add(areaDataSource.value)
-  
-      // 定位到数据范围
-      await props.viewer.zoomTo(areaDataSource.value)
-  
-      hasAreaLoaded.value = true
-      loadingText.value = '可达区加载完成'
-    } catch (error) {
-      console.error('加载可达区失败:', error)
-      loadingText.value = '加载可达区失败'
-    } finally {
-      isProcessing.value = false
+        this.polygonsLayer = L.geoJSON(this.geojson, {
+          style: { color: "#3388ff", weight: 2, fillOpacity: 0.15 }
+        }).addTo(this.map);
+        this.map.fitBounds(this.polygonsLayer.getBounds());
+      },
+      drawRoute(routeGeoJson) {
+        if (this.routeLayer) {
+          this.map.removeLayer(this.routeLayer);
+        }
+        this.routeLayer = L.geoJSON(routeGeoJson, {
+          style: { color: "red", weight: 4 }
+        }).addTo(this.map);
+      },
+      handlePlanRoute() {
+        // 1. 获取MultiPolygon中的所有点
+        const coordinates = this.geojson.features[0].geometry.coordinates;
+        // 2. 选择起点终点，或让用户选择
+        //    这里只是举例，取第一个多边形的第一个点作为起点，最后一个作为终点
+        const points = coordinates.flat(2);
+        const start = points[0];
+        const end = points[points.length - 1];
+        // 3. 路径规划算法（调用外部函数）
+        //    你只需实现planRouteInPolygon(points, start, end)，返回路径坐标数组
+        //    这里用虚拟数据作为示例
+        const routeCoords = this.planRouteInPolygon(points, start, end);
+        // 4. 可视化路径
+        const routeGeoJson = {
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: routeCoords
+          }
+        };
+        this.drawRoute(routeGeoJson);
+      },
+      /**
+       * 路径规划函数接口（你需要实现具体逻辑）
+       * @param {Array} polygonPoints - 多边形所有点 [lng,lat]数组
+       * @param {Array} start - 起点 [lng,lat]
+       * @param {Array} end - 终点 [lng,lat]
+       * @return {Array} 路径点数组 [ [lng,lat], ... ]
+       */
+      planRouteInPolygon(polygonPoints, start, end) {
+        // TODO: 实现路径规划算法
+        // 示例：直接起点-终点连线
+        return [start, end];
+      }
     }
-  }
-  
-  // 规划路径（预留函数）
-  const planRoute = async () => {
-    if (!props.viewer || !hasAreaLoaded.value) return
-  
-    try {
-      isProcessing.value = true
-      loadingText.value = '正在规划路径...'
-  
-      // TODO: 在这里实现路径规划算法
-      // 这里需要您后续实现具体的路径规划逻辑
-  
-      loadingText.value = '路径规划完成'
-    } catch (error) {
-      console.error('路径规划失败:', error)
-      loadingText.value = '路径规划失败'
-    } finally {
-      isProcessing.value = false
-    }
-  }
-  
-  // 清除所有数据
-  const clearAll = () => {
-    if (!props.viewer) return
-  
-    // 清除可达区
-    if (areaDataSource.value) {
-      props.viewer.dataSources.remove(areaDataSource.value)
-      areaDataSource.value = null
-    }
-  
-    // 清除路径
-    if (routeEntity.value) {
-      props.viewer.entities.remove(routeEntity.value)
-      routeEntity.value = null
-    }
-  
-    hasAreaLoaded.value = false
-  }
-  
-  // 组件卸载时清理
-  onMounted(() => {
-    clearAll()
-  })
+  };
   </script>
   
   <style scoped>
-  .path-panel {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    width: 320px;
-    background: rgba(38, 38, 38, 0.95);
-    border-radius: 8px;
-    color: white;
-    font-size: 14px;
-    z-index: 1000;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
-  }
-  
-  .panel-header {
-    display: flex;
-    align-items: center;
-    padding: 8px 12px;
-    background: rgba(48, 48, 48, 0.95);
-    border-radius: 8px 8px 0 0;
-    cursor: move;
-  }
-  
-  .drag-indicator {
-    margin-right: 8px;
-    color: #666;
-    user-select: none;
-  }
-  
-  .panel-title {
-    flex: 1;
-    font-weight: bold;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  
-  .title-icon {
-    font-style: normal;
-  }
-  
-  .panel-close {
-    background: none;
-    border: none;
-    color: #999;
-    font-size: 20px;
-    cursor: pointer;
-    padding: 0 4px;
-  }
-  
-  .panel-close:hover {
-    color: #fff;
-  }
-  
-  .panel-content {
+  .path-container {
     padding: 12px;
-    max-height: 500px;
-    overflow-y: auto;
-  }
-  
-  .panel-content.collapsed {
-    display: none;
-  }
-  
-  .controls {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  
-  .control-btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    background: rgba(59, 130, 246, 0.9);
-    border: none;
-    border-radius: 4px;
-    color: white;
-    cursor: pointer;
-    font-size: 14px;
-    transition: background-color 0.2s;
-  }
-  
-  .control-btn:hover:not(:disabled) {
-    background: rgba(59, 130, 246, 1);
-  }
-  
-  .control-btn:disabled {
-    background: rgba(75, 85, 99, 0.9);
-    cursor: not-allowed;
-  }
-  
-  .control-btn.clear-btn {
-    background: rgba(239, 68, 68, 0.9);
-  }
-  
-  .control-btn.clear-btn:hover:not(:disabled) {
-    background: rgba(239, 68, 68, 1);
-  }
-  
-  .btn-icon {
-    font-style: normal;
-  }
-  
-  .status-info {
-    margin-top: 12px;
-    padding: 8px;
-    background: rgba(31, 41, 55, 0.5);
-    border-radius: 4px;
-  }
-  
-  .info-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  
-  .info-label {
-    color: #9ca3af;
-  }
-  
-  .loading-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.7);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    background: #fff;
     border-radius: 8px;
+    box-shadow: 0 2px 8px #eee;
   }
-  
-  .loading-spinner {
-    width: 32px;
-    height: 32px;
-    border: 3px solid #f3f3f3;
-    border-top: 3px solid #3498db;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
+  .map {
+    width: 100%;
+    height: 400px;
+    margin-bottom: 18px;
+    border-radius: 6px;
+    border: 1px solid #d0d0d0;
   }
-  
-  .loading-text {
-    margin-top: 8px;
-    color: white;
-  }
-  
-  @keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-  }
-  
-  .collapse-btn {
-    background: none;
-    border: none;
-    color: #999;
-    cursor: pointer;
-    padding: 0 4px;
-    font-size: 16px;
-  }
-  
-  .collapse-btn:hover {
+  .plan-btn {
+    background: #3388ff;
     color: #fff;
+    border: none;
+    padding: 8px 22px;
+    border-radius: 4px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .plan-btn:hover {
+    background: #2266cc;
   }
   </style>
