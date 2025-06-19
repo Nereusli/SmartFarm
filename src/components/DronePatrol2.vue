@@ -464,30 +464,102 @@ const startStationPicking = () => {
 const setDroneStation = (position) => {
   if (!props.viewer) return;
 
-  // 清除已有基站
   clearStation();
 
-  // 创建基站实体
-  const station = props.viewer.entities.add({
-    position: position,
-    model: {
-      uri: "/models/drone-station.glb", // 确保有这个模型
-      minimumPixelSize: 32,
-      maximumScale: 20,
-    },
-    label: {
-      text: "无人机基站",
-      font: "14px sans-serif",
-      style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-      outlineWidth: 2,
-      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-      pixelOffset: new Cesium.Cartesian2(0, -10),
+  // 法向
+  const up = props.viewer.scene.globe.ellipsoid.geodeticSurfaceNormal(position, new Cesium.Cartesian3());
+  const cylinderHeight = 12;
+  const diskOffset = 6;
+  const labelOffset = 13;
+  const billboardOffset = 8; // billboard略高于圆盘
+
+  // 圆柱（主杆）
+  const cylinder = props.viewer.entities.add({
+    position,
+    cylinder: {
+      length: cylinderHeight,
+      topRadius: 5,
+      bottomRadius: 7,
+      material: new Cesium.Color(1.0, 0.2, 0.2, 1.0),
+      outline: true,
+      outlineColor: Cesium.Color.WHITE,
+      outlineWidth: 1,
     },
   });
 
+  // 顶部圆盘
+  const topDiskPos = Cesium.Cartesian3.add(
+    position,
+    Cesium.Cartesian3.multiplyByScalar(up, diskOffset, new Cesium.Cartesian3()),
+    new Cesium.Cartesian3()
+  );
+  const topDisk = props.viewer.entities.add({
+    position: topDiskPos,
+    ellipse: {
+      semiMajorAxis: 2,
+      semiMinorAxis: 2,
+      material: Cesium.Color.PINK.withAlpha(0.85),
+      height: 0,
+      outline: true,
+      outlineColor: Cesium.Color.WHITE,
+    },
+  });
+
+  // 信号覆盖圈
+  const coverEllipse = props.viewer.entities.add({
+    position,
+    ellipse: {
+      semiMajorAxis: 25,
+      semiMinorAxis: 25,
+      material: Cesium.Color.RED.withAlpha(0.1),
+      height: 0,
+      outline: false,
+    },
+  });
+
+  // Billboard（推荐用你自己的无人机基站图标，否则用默认pin）
+  const billboardPos = Cesium.Cartesian3.add(
+    position,
+    Cesium.Cartesian3.multiplyByScalar(up, billboardOffset, new Cesium.Cartesian3()),
+    new Cesium.Cartesian3()
+  );
+  const billboard = props.viewer.entities.add({
+    position: billboardPos,
+    billboard: {
+      image: "/icons/drone-station.png", // 换成你自己的无人机基站图标路径
+      width: 32,
+      height: 32,
+      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+      // 可选：如果没有定制图标可用Cesium自带pin
+      // image: Cesium.PinBuilder ? new Cesium.PinBuilder().fromColor(Cesium.Color.RED, 48).toDataURL() : undefined,
+    },
+  });
+
+  // Label
+  const labelPos = Cesium.Cartesian3.add(
+    position,
+    Cesium.Cartesian3.multiplyByScalar(up, labelOffset, new Cesium.Cartesian3()),
+    new Cesium.Cartesian3()
+  );
+  const label = props.viewer.entities.add({
+    position: labelPos,
+    label: {
+      text: "无人机基站",
+      font: "bold 15px sans-serif",
+      fillColor: Cesium.Color.RED,
+      outlineColor: Cesium.Color.WHITE,
+      outlineWidth: 3,
+      style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+      pixelOffset: new Cesium.Cartesian2(0, -10),
+      scale: 1.1,
+      distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 10000)
+    }
+  });
+
   droneStation.value = {
-    entity: station,
-    position: position,
+    entities: [cylinder, topDisk, coverEllipse, billboard, label],
+    position,
   };
 };
 
@@ -714,7 +786,7 @@ const loadGeoJsonToScene = async () => {
       stroke: true,
       fill: true,
       strokeColor: Cesium.Color.ORANGE,
-      fillColor: Cesium.Color.YELLOW.withAlpha(0.3),
+      fillColor: Cesium.Color.YELLOW.withAlpha(0.5),
       strokeWidth: 2,
       clampToGround: true,
     };
@@ -723,7 +795,7 @@ const loadGeoJsonToScene = async () => {
       stroke: true,
       fill: true,
       strokeColor: Cesium.Color.BLUE,
-      fillColor: Cesium.Color.BLUE.withAlpha(0.3),
+      fillColor: Cesium.Color.GREEN.withAlpha(0.8),
       strokeWidth: 2,
       clampToGround: true,
     };
