@@ -4,6 +4,8 @@
 
 > 技术栈：Vue 3 + Vite + Cesium（3D Tiles / glTF）+ ECharts + jQuery
 
+> 🌐 **在线体验**：**[https://nereusli.github.io/SmartFarm/](https://nereusli.github.io/SmartFarm/)**（GitHub Pages 部署，首次打开需加载三维模型，请耐心等待数秒）
+
 ---
 
 ## 功能模块
@@ -57,6 +59,7 @@ npm run build    # 生产构建
 ```
 
 > Cesium 引擎与三维模型资源已放在 `public/3d` 和 `public/model`，克隆后无需额外下载即可运行。
+> 构建产物推送到 `gh-pages` 分支即可通过 GitHub Pages 在线访问。
 
 ---
 
