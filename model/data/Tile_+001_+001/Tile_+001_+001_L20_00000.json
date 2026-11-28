@@ -1,0 +1,56 @@
+{
+	"asset":{
+		"version":"0.0",
+		"tilesetVersion":"1.2.3"
+	},
+
+	"geometricError":2,
+
+	"root":{
+		"boundingVolume":{
+			"sphere":[-2267149.4492445299,4970935.7088104533,3280241.0717338677,25.771417617797852]
+		},
+		"geometricError":2,
+		"content":{
+			"url":"Tile_+001_+001_L20_00000.b3dm"
+		},
+		"children":[
+			{
+				"boundingVolume":{
+					"sphere":[-2267147.5311763217,4970945.9360804856,3280235.5083747529,13.587883949279785]
+				},
+				"geometricError":1,
+				"content":{
+					"url":"Tile_+001_+001_L21_000000.json"
+				}
+			},
+			{
+				"boundingVolume":{
+					"sphere":[-2267155.5059930361,4970938.0102715464,3280233.5227809856,15.865396022796631]
+				},
+				"geometricError":1,
+				"content":{
+					"url":"Tile_+001_+001_L21_000001.json"
+				}
+			},
+			{
+				"boundingVolume":{
+					"sphere":[-2267143.0533744558,4970937.73670475,3280243.8350721006,15.722720146179199]
+				},
+				"geometricError":1,
+				"content":{
+					"url":"Tile_+001_+001_L21_000002.json"
+				}
+			},
+			{
+				"boundingVolume":{
+					"sphere":[-2267152.7589873499,4970932.5182721345,3280243.1532954145,17.235641479492187]
+				},
+				"geometricError":1,
+				"content":{
+					"url":"Tile_+001_+001_L21_000003.json"
+				}
+			}
+		]
+	}
+}
