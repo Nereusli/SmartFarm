@@ -9,9 +9,7 @@
         {{ showLeftBox ? '隐藏功能' : '基础功能' }}
       </button>
         <div class="nav-item"@click="toggleBigScreen">数据监看</div>
-        <div class="nav-item"@click="toggletest">农地量测</div>
-        <div class="nav-item"@click="toggletest2">突发事件</div>
-        <div class="nav-item"@click="toggletest3">高效路径规划</div>
+        <div class="nav-item">农地量测</div>
       </div>
 
       <div class="nav-center">
@@ -313,17 +311,6 @@
       <!-- 弹出农机巡航面板 -->
       <DronePatrol ref="dronePatrolRef" v-if="showDronePanel" :viewer="viewer" :farmData="farmData" @close="toggleDronePanel" />
 
-       <!-- 弹出农机巡航面板 -->
-      <DronePatrol2 ref="dronePatrolRef" v-if="showDronePanel2" :viewer="viewer" @close="toggletest" />
-
-      <!-- 弹出突发事件面板 -->
-      <Contingency ref="contingencyRef" v-if="showContingency" :viewer="viewer" @close="toggletest2" />
-
-      <!-- 弹出路径规划面板 -->
-      <Path ref="pathRef" v-if="showPath" :viewer="viewer" @close="toggletest3" />
-
-     
-
     </div>
   </div>
 </template>
@@ -331,8 +318,6 @@
 <script setup>
 //样式
 import "./Style/App.css"
-
-import registerPolylineTrailLinkMaterial from './Style/js/registerPolylineTrailLinkMaterial.js';//引入自定义材质
 
 
 import { onMounted} from 'vue'//引入vue的onMounted
@@ -347,16 +332,12 @@ import LineOfSightAnalysis from './components/LineOfSightAnalysis.vue';
 import ViewshedAnalysis from './components/ViewshedAnalysis.vue';
 import BufferAnalysis from './components/BufferAnalysis.vue';
 
-import DronePatrol2 from './components/DronePatrol2.vue';//引入农机巡航组件2
-
-import Contingency from "./components/Contingency.vue";
-
 //新功能
 import SceneEffects from './components/newFunction/SceneEffects.vue';//引入场景效果组件
 import FarmPlanning from './components/newFunction/FarmPlanning.vue';
 import DronePatrol from './components/newFunction/DronePatrol.vue';
 import DisasterSimulation from './components/newFunction/DisasterSimulation.vue';//引入灾害模拟组件
-import Path from './components/Path.vue';//引入路径规划组件
+
 
 //样式相关的变量——显示消失功能面板
 const showLeftBox = ref(false) // 新增控制 left-box 显示的变量
@@ -371,27 +352,6 @@ const showDropdown = ref(false)
 const toggleDropdown = () => {
   showDropdown.value = !showDropdown.value
 }
-
-//测试农地量测
-const showDronePanel2 = ref(false); // 控制农地量测面板的显示状态
-const toggletest = () => {
-  showDronePanel2.value = !showDronePanel2.value;
-};
-
-//path
-const showPath = ref(false); // 控制路径规划面板的显示状态
-const toggletest3 = () => {
-  showPath.value = !showPath.value;
-  console.log('路径规划面板切换状态:', showPath.value);
- 
-};
-
-//测试突发事件
-const showContingency = ref(false); // 控制突发事件面板的显示状态
-const toggletest2 = () => {
-  showContingency.value = !showContingency.value;
-  console.log('突发事件面板切换状态:', showContingency.value);
-};
 
 
 //大屏显示
@@ -605,7 +565,7 @@ const performAnalysis = async (type) => {
 const imageryProviders = {
   "天地图影像": new Cesium.WebMapTileServiceImageryProvider({
    // url: 'http://{s}.tianditu.com/DataServer?T=img_w&X={x}&Y={y}&L={z}&tk=d98251e89ed4ea15dcf65711ed859ad0',
-    url: "http://{s}.tianditu.com/img_w/wmts?tk=d98251e89ed4ea15dcf65711ed859ad0",  
+    url: "https://{s}.tianditu.com/img_w/wmts?tk=d98251e89ed4ea15dcf65711ed859ad0",  
     layer: "img",
     style: "default",
     format: "tiles",
@@ -627,7 +587,7 @@ const imageryProviders = {
     name: "腾讯影像",
   }),
   "高德影像": new Cesium.UrlTemplateImageryProvider({
-    url: "http://webst02.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",
+    url: "https://webst02.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",
     name: "高德影像",
   }),
   "ArcGIS影像":new Cesium.WebMapTileServiceImageryProvider({
@@ -761,20 +721,17 @@ const adjustFOV = (fov) => {
 };
 
 // 加载本地 3D Tiles
-const loadLocal3DTiles = () => {
+const loadLocal3DTiles = async () => {
   if (!viewer.value) return;
 
   try {
-    const tileset = new Cesium.Cesium3DTileset({
-      url: '/model/wlc.geojson', // 本地路径
-    });
+    // Cesium 1.104+ 使用 fromUrl 异步加载；路径用相对路径以支持子路径部署
+    const tileset = await Cesium.Cesium3DTileset.fromUrl('./model/Tileset.json');
 
     viewer.value.scene.primitives.add(tileset);
 
-    tileset.readyPromise.then(() => {
-      viewer.value.camera.flyToBoundingSphere(tileset.boundingSphere, {
-        duration: 2.0,
-      });
+    viewer.value.camera.flyToBoundingSphere(tileset.boundingSphere, {
+      duration: 2.0,
     });
 
     console.log('本地 3D Tiles 加载成功');
@@ -812,7 +769,7 @@ const loadGLTF = () => {
   if (!viewer.value) return;
 
   // 本地 glTF 模型 URL，public 目录中的指定模型
-  const modelUrl = '/model/salamon_car_showroom .glb';
+  const modelUrl = './model/salamon_car_showroom .glb';
 
   // 设置模型地理位置：武汉未来城，初始高度为 0（贴椭球面）
   const position = Cesium.Cartesian3.fromDegrees(
@@ -862,11 +819,9 @@ const loadGLTF = () => {
   cesiumContainer是cesium的容器*/  
 onMounted(async () => {
 
-  Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJhYTk5ZDMxZi0xNmIwLTRlZWUtYTI3NC03YjM2NjYzNDUxMjEiLCJpZCI6MjkzOTMxLCJpYXQiOjE3NDQ2MzA3NzB9._4ymqlBgbHM5bfFoLGCwomS9uR54_a3bjvg07aCdOTk";
-
-  registerPolylineTrailLinkMaterial() // 注册自定义材质
-  console.log('自定义材质注册完成');
-
+  // cesium的默认访问令牌
+  Cesium.Ion.defaultAccessToken ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJhMTg4M2Q4Zi1jZjE2LTRhNGQtOTUwYy1iYzg3ODcxYmIyMmUiLCJpZCI6MjgxODgzLCJpYXQiOjE3NDQ0NjM3Mjh9.MXrPHLtx6ULHBek_lUY7D646ULieIMkPdLuoOnVV_pU'; 
+  
   //默认显示的视角在中国/武汉-传入经纬度——一个矩形视图框
   Cesium.Camera.DEFAULT_VIEW_RECTANGLE = Cesium.Rectangle.fromDegrees(
     114.29, //经度
@@ -878,12 +833,12 @@ onMounted(async () => {
   // 异步加载地形提供者
   terrainProviders.value = {
     "默认地形": new Cesium.EllipsoidTerrainProvider(),
-    "Cesium地形": await Cesium.createWorldTerrainAsync({
-    requestWaterMask: true,
-    requestVertexNormals: true,
-    }),
+    // "Cesium地形": await Cesium.createWorldTerrainAsync({
+    // requestWaterMask: true,
+    // requestVertexNormals: true,
+    // }),
     "Google Earth Enterprise地形": new Cesium.GoogleEarthEnterpriseTerrainProvider({
-      metadata: new Cesium.GoogleEarthEnterpriseMetadata('http://www.earthenterprise.org/3d'),
+      metadata: new Cesium.GoogleEarthEnterpriseMetadata('https://www.earthenterprise.org/3d'),
     }),
     // "ArcGIS地形": new Cesium.ArcGISTiledElevationTerrainProvider({
     //   url: 'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer',
@@ -926,43 +881,53 @@ onMounted(async () => {
     selectionIndicator: false,//是否显示选中指示器
 
     // 控制默认影像图层
-    //imageryProvider:false,
-    baselayer: new Cesium.ArcGisMapServerImageryProvider({
-      url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
-    }),
+    baseLayer: false, // 先不加载底图，Viewer 初始化完成后异步添加 ArcGIS 影像
   })
   console.log('Viewer 初始化完成:', viewer.value);
+
+  // 异步添加 ArcGIS 影像底图（Cesium 1.104+ 需要 fromUrl）
+  try {
+    const arcgisLayer = await Cesium.ArcGisMapServerImageryProvider.fromUrl(
+      'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'
+    );
+    viewer.value.imageryLayers.addImageryProvider(arcgisLayer);
+  } catch (e) {
+    console.error('ArcGIS 底图加载失败，改用 OSM 底图:', e);
+    viewer.value.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({
+      url: 'https://a.tile.openstreetmap.org/',
+    }));
+  }
 
   //隐藏cesiumlogo
   viewer.value.cesiumWidget.creditContainer.style.display = 'none';
 
   // 确保 viewer 完全初始化后执行后续操作
-  // nextTick(() => {
-  //   if (viewer.value) {
-  //     console.log('Viewer 已初始化');
-  //     // 执行与 Cesium 相关的操作
-  //     // 初始化图表和滚动
-  //     try {
-  //       ceshi1();
-  //       ceshi2();
-  //     } catch (error) {
-  //       console.error('Error initializing charts:', error);
-  //     }
+  nextTick(() => {
+    if (viewer.value) {
+      console.log('Viewer 已初始化');
+      // 执行与 Cesium 相关的操作
+      // 初始化图表和滚动
+      try {
+        ceshi1();
+        ceshi2();
+      } catch (error) {
+        console.error('Error initializing charts:', error);
+      }
 
-  //     const fontScrollElement = document.getElementById('FontScroll');
-  //     if (fontScrollElement) {
-  //       try {
-  //         myScroll(fontScrollElement, { speed: 60, rowHeight: 30 });
-  //       } catch (error) {
-  //         console.error('Error initializing scroll:', error);
-  //       }
-  //     } else {
-  //       console.error('FontScroll element not found');
-  //     }
-  //   } else {
-  //     console.error('Viewer 初始化失败');
-  //   }
-  // });
+      const fontScrollElement = document.getElementById('FontScroll');
+      if (fontScrollElement) {
+        try {
+          myScroll(fontScrollElement, { speed: 60, rowHeight: 30 });
+        } catch (error) {
+          console.error('Error initializing scroll:', error);
+        }
+      } else {
+        console.error('FontScroll element not found');
+      }
+    } else {
+      console.error('Viewer 初始化失败');
+    }
+  });
 
   // 添加双击事件监听
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.value.scene.canvas);
@@ -991,7 +956,7 @@ onMounted(async () => {
 
   
 })
- console.log(Cesium);
+console.log(Cesium);
 
 // 图表和滚动函数
 const ceshi1 = () => {
